@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AlertIQ — GenAI ServiceNow Alerts</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050810;
+  --bg2:#0a0f1e;
+  --bg3:#0f1628;
+  --surface:#131c35;
+  --surface2:#1a2445;
+  --border:#1e2d52;
+  --border2:#263660;
+  --accent:#00d4ff;
+  --accent2:#0099cc;
+  --accent3:#00ffaa;
+  --warn:#ff6b35;
+  --danger:#ff3860;
+  --success:#00e676;
+  --text:#e8eaf6;
+  --text2:#8892b0;
+  --text3:#4a5578;
+  --font:'Syne',sans-serif;
+  --mono:'DM Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);overflow-x:hidden;min-height:100vh}
+
+/* ── PAGES ── */
+.page{display:none;min-height:100vh}
+.page.active{display:block}
+
+/* ── LANDING ── */
+#landing{position:relative;overflow:hidden;background:var(--bg)}
+
+/* Three.js canvas */
+#three-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+/* Noise overlay */
+#landing::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");z-index:1;pointer-events:none;opacity:.5}
+
+.landing-content{position:relative;z-index:2}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;padding:24px 60px;position:fixed;top:0;left:0;right:0;z-index:100;backdrop-filter:blur(20px);border-bottom:1px solid rgba(0,212,255,.08)}
+.nav-logo{font-size:22px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.nav-links{display:flex;gap:36px}
+.nav-links a{color:var(--text2);text-decoration:none;font-size:14px;font-weight:500;letter-spacing:.5px;transition:color .2s}
+.nav-links a:hover{color:var(--accent)}
+.nav-cta{display:flex;gap:12px}
+.btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--text);padding:10px 22px;border-radius:8px;font-family:var(--font);font-size:14px;font-weight:500;cursor:pointer;transition:all .2s}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-primary{background:var(--accent);border:none;color:#000;padding:10px 22px;border-radius:8px;font-family:var(--font);font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.3px}
+.btn-primary:hover{background:var(--accent3);transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,212,255,.3)}
+
+/* HERO */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:120px 40px 80px}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,212,255,.06);border:1px solid rgba(0,212,255,.2);border-radius:100px;padding:6px 16px 6px 8px;margin-bottom:40px;animation:fadeUp .8s ease both}
+.badge-dot{width:8px;height:8px;background:var(--accent3);border-radius:50%;animation:pulse2 2s ease-in-out infinite}
+.hero-badge span{font-size:12px;color:var(--accent);font-family:var(--mono);letter-spacing:1px}
+.hero-title{font-size:clamp(52px,8vw,96px);font-weight:800;line-height:1;letter-spacing:-3px;margin-bottom:28px;animation:fadeUp .8s .1s ease both}
+.hero-title em{font-style:normal;background:linear-gradient(135deg,var(--accent) 0%,var(--accent3) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-sub{font-size:18px;color:var(--text2);max-width:560px;line-height:1.7;margin-bottom:48px;animation:fadeUp .8s .2s ease both;font-weight:400}
+.hero-actions{display:flex;gap:16px;justify-content:center;animation:fadeUp .8s .3s ease both}
+.btn-xl{padding:16px 36px;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;font-family:var(--font);transition:all .25s;letter-spacing:.3px}
+.btn-xl.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#000;box-shadow:0 0 40px rgba(0,212,255,.25)}
+.btn-xl.primary:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,212,255,.4)}
+.btn-xl.ghost{background:transparent;border:1px solid var(--border2);color:var(--text)}
+.btn-xl.ghost:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+
+/* STATS BAR */
+.stats-bar{display:flex;gap:0;justify-content:center;margin-top:80px;animation:fadeUp .8s .4s ease both}
+.stat{padding:28px 48px;border:1px solid var(--border);border-radius:0;position:relative}
+.stat:first-child{border-radius:12px 0 0 12px}
+.stat:last-child{border-radius:0 12px 12px 0}
+.stat+.stat{border-left:none}
+.stat-num{font-size:36px;font-weight:800;background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-1px}
+.stat-label{font-size:12px;color:var(--text3);font-family:var(--mono);letter-spacing:1px;margin-top:4px}
+
+/* FEATURES */
+.features{padding:120px 60px;position:relative;z-index:2}
+.section-label{font-family:var(--mono);font-size:11px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-bottom:16px}
+.section-title{font-size:clamp(32px,4vw,52px);font-weight:800;letter-spacing:-2px;margin-bottom:64px}
+.features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border)}
+.feature-card{background:var(--bg);padding:40px;transition:background .3s}
+.feature-card:hover{background:var(--surface)}
+.feature-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:24px;font-size:22px}
+.feature-icon.blue{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.2)}
+.feature-icon.green{background:rgba(0,255,170,.1);border:1px solid rgba(0,255,170,.2)}
+.feature-icon.orange{background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.2)}
+.feature-card h3{font-size:18px;font-weight:700;margin-bottom:12px;letter-spacing:-.5px}
+.feature-card p{font-size:14px;color:var(--text2);line-height:1.8}
+
+/* FLOW SECTION */
+.flow-section{padding:120px 60px;position:relative;z-index:2;background:linear-gradient(180deg,transparent,rgba(0,212,255,.02),transparent)}
+.flow-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin-top:64px;position:relative}
+.flow-steps::before{content:'';position:absolute;top:32px;left:10%;right:10%;height:1px;background:linear-gradient(90deg,transparent,var(--border2),var(--accent),var(--border2),transparent)}
+.flow-step{text-align:center;padding:0 16px;position:relative}
+.step-num{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:20px;font-weight:800;font-family:var(--mono);background:var(--surface);border:1px solid var(--border2);position:relative;z-index:1;transition:all .3s}
+.flow-step:hover .step-num{background:var(--accent);color:#000;border-color:var(--accent);box-shadow:0 0 24px rgba(0,212,255,.4)}
+.step-label{font-size:12px;color:var(--text2);line-height:1.5;font-weight:500}
+
+/* DEMO ALERT CARD */
+.demo-section{padding:80px 60px 120px;position:relative;z-index:2}
+.demo-card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:32px;max-width:420px;margin:64px auto 0;position:relative;overflow:hidden}
+.demo-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--danger),var(--warn),var(--accent))}
+.demo-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.demo-priority{background:rgba(255,56,96,.15);border:1px solid var(--danger);color:var(--danger);font-size:11px;font-weight:700;padding:4px 10px;border-radius:4px;font-family:var(--mono);letter-spacing:1px}
+.demo-blink{width:8px;height:8px;background:var(--danger);border-radius:50%;animation:blink 1s ease-in-out infinite;margin-left:auto}
+.demo-field{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.demo-field:last-child{border-bottom:none}
+.demo-key{font-size:12px;color:var(--text3);font-family:var(--mono)}
+.demo-val{font-size:13px;font-weight:500}
+.demo-val.danger{color:var(--danger)}
+.demo-val.warn{color:var(--warn)}
+.demo-val.success{color:var(--success)}
+.demo-ai{background:rgba(0,212,255,.05);border:1px solid rgba(0,212,255,.15);border-radius:10px;padding:16px;margin-top:20px}
+.demo-ai-label{font-size:10px;font-family:var(--mono);color:var(--accent);letter-spacing:2px;margin-bottom:10px}
+.demo-ai-text{font-size:13px;color:var(--text2);line-height:1.7}
+.demo-channels{display:flex;gap:8px;margin-top:16px}
+.channel-pill{display:flex;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--border2);border-radius:100px;padding:6px 14px;font-size:11px;font-family:var(--mono)}
+.ch-dot{width:6px;height:6px;border-radius:50%}
+.ch-dot.green{background:var(--success)}
+.ch-dot.blue{background:var(--accent)}
+
+/* CTA SECTION */
+.cta-section{padding:120px 60px;text-align:center;position:relative;z-index:2}
+.cta-box{background:linear-gradient(135deg,rgba(0,212,255,.06),rgba(0,255,170,.04));border:1px solid rgba(0,212,255,.15);border-radius:24px;padding:80px 40px;max-width:760px;margin:0 auto;position:relative;overflow:hidden}
+.cta-box::before{content:'';position:absolute;top:-1px;left:20%;right:20%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.cta-box h2{font-size:clamp(32px,4vw,52px);font-weight:800;letter-spacing:-2px;margin-bottom:20px}
+.cta-box p{color:var(--text2);font-size:16px;margin-bottom:40px;line-height:1.7}
+
+/* FOOTER */
+footer{padding:40px 60px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
+footer p{color:var(--text3);font-size:13px;font-family:var(--mono)}
+
+/* ── AUTH PAGE ── */
+#auth{background:var(--bg);display:flex;min-height:100vh}
+.auth-left{flex:1;background:linear-gradient(135deg,var(--bg2),var(--bg3));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px;position:relative;overflow:hidden;border-right:1px solid var(--border)}
+.auth-left::before{content:'';position:absolute;top:-200px;left:-200px;width:600px;height:600px;background:radial-gradient(circle,rgba(0,212,255,.06) 0%,transparent 70%)}
+.auth-left::after{content:'';position:absolute;bottom:-100px;right:-100px;width:400px;height:400px;background:radial-gradient(circle,rgba(0,255,170,.04) 0%,transparent 70%)}
+.auth-brand{font-size:32px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:16px;position:relative;z-index:1}
+.auth-tagline{font-size:15px;color:var(--text2);text-align:center;max-width:320px;line-height:1.7;position:relative;z-index:1}
+.auth-features{margin-top:48px;display:flex;flex-direction:column;gap:16px;position:relative;z-index:1;width:100%;max-width:320px}
+.auth-feat{display:flex;align-items:center;gap:14px;padding:14px 18px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:10px}
+.auth-feat-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(0,212,255,.1);flex-shrink:0}
+.auth-feat-text{font-size:13px;color:var(--text2)}
+
+.auth-right{flex:1;display:flex;align-items:center;justify-content:center;padding:60px}
+.auth-form-wrap{width:100%;max-width:400px}
+.auth-form-wrap h2{font-size:28px;font-weight:800;letter-spacing:-1px;margin-bottom:8px}
+.auth-form-wrap p{color:var(--text2);font-size:14px;margin-bottom:36px}
+
+.tab-row{display:flex;gap:0;margin-bottom:32px;background:var(--surface);border-radius:10px;padding:4px}
+.tab-btn{flex:1;padding:10px;border:none;background:transparent;color:var(--text2);font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;border-radius:8px;transition:all .2s}
+.tab-btn.active{background:var(--accent);color:#000}
+
+.form-group{margin-bottom:20px}
+.form-group label{display:block;font-size:12px;font-family:var(--mono);color:var(--text2);letter-spacing:1px;margin-bottom:8px}
+.form-group input,.form-group select{width:100%;background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:13px 16px;border-radius:10px;font-family:var(--font);font-size:14px;outline:none;transition:border-color .2s}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,255,.1)}
+.form-group select option{background:var(--surface)}
+.form-error{color:var(--danger);font-size:12px;margin-top:6px;font-family:var(--mono);display:none}
+.form-error.show{display:block}
+
+.btn-login{width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#000;font-family:var(--font);font-size:15px;font-weight:700;border-radius:10px;cursor:pointer;transition:all .2s;margin-top:8px;letter-spacing:.3px}
+.btn-login:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,212,255,.3)}
+.demo-creds{margin-top:24px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+.demo-creds p{font-size:11px;font-family:var(--mono);color:var(--text3);margin-bottom:8px;letter-spacing:1px}
+.cred-row{display:flex;justify-content:space-between;margin-top:6px}
+.cred-row span{font-size:12px;font-family:var(--mono);color:var(--text2)}
+.cred-row strong{color:var(--accent);font-weight:500}
+
+/* ── DASHBOARD SHELL ── */
+#dashboard{background:var(--bg);display:flex;min-height:100vh}
+.sidebar{width:260px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;bottom:0;left:0;overflow-y:auto}
+.sidebar-logo{padding:28px 24px 20px;font-size:20px;font-weight:800;letter-spacing:-1px;background:linear-gradient(135deg,var(--accent),var(--accent3));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar-section{padding:8px 12px;margin-top:8px}
+.sidebar-section-label{font-size:10px;font-family:var(--mono);color:var(--text3);letter-spacing:2px;padding:0 12px 8px}
+.sidebar-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:8px;cursor:pointer;color:var(--text2);font-size:14px;font-weight:500;transition:all .2s;text-decoration:none;margin-bottom:2px}
+.sidebar-item:hover{background:var(--surface);color:var(--text)}
+.sidebar-item.active{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.15)}
+.sidebar-item-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:16px;border-radius:8px;background:rgba(255,255,255,.04);flex-shrink:0}
+.sidebar-badge{margin-left:auto;background:var(--danger);color:#fff;font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:100px;font-weight:700}
+
+.sidebar-user{margin-top:auto;padding:16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:12px}
+.user-avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent3));display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#000;flex-shrink:0}
+.user-info p{font-size:13px;font-weight:600}
+.user-info span{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.sidebar-logout{margin-left:auto;background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;padding:4px}
+.sidebar-logout:hover{color:var(--danger)}
+
+.main-content{margin-left:260px;flex:1;overflow-y:auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 32px;border-bottom:1px solid var(--border);background:rgba(5,8,16,.8);backdrop-filter:blur(20px);position:sticky;top:0;z-index:50}
+.topbar-title{font-size:18px;font-weight:700;letter-spacing:-.5px}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.topbar-badge{display:flex;align-items:center;gap:6px;background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.2);padding:6px 14px;border-radius:100px;font-size:12px;font-family:var(--mono);color:var(--success)}
+.notif-btn{width:36px;height:36px;background:var(--surface);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-size:16px}
+.notif-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;background:var(--danger);border-radius:50%;border:1px solid var(--bg)}
+
+.dash-body{padding:32px}
+
+/* STAT CARDS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 24px;position:relative;overflow:hidden;transition:border-color .2s}
+.stat-card:hover{border-color:var(--border2)}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat-card.blue::before{background:var(--accent)}
+.stat-card.green::before{background:var(--success)}
+.stat-card.orange::before{background:var(--warn)}
+.stat-card.red::before{background:var(--danger)}
+.sc-label{font-size:11px;font-family:var(--mono);color:var(--text3);letter-spacing:1px;margin-bottom:12px}
+.sc-num{font-size:32px;font-weight:800;letter-spacing:-1px}
+.sc-num.blue{color:var(--accent)}
+.sc-num.green{color:var(--success)}
+.sc-num.orange{color:var(--warn)}
+.sc-num.red{color:var(--danger)}
+.sc-sub{font-size:12px;color:var(--text3);margin-top:6px;font-family:var(--mono)}
+.sc-trend{position:absolute;top:20px;right:20px;font-size:11px;font-family:var(--mono);padding:4px 8px;border-radius:6px}
+.sc-trend.up{background:rgba(0,230,118,.1);color:var(--success)}
+.sc-trend.down{background:rgba(255,56,96,.1);color:var(--danger)}
+
+/* PANELS */
+.panels-row{display:grid;grid-template-columns:1fr 380px;gap:16px;margin-bottom:28px}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.panel-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-head h3{font-size:14px;font-weight:700}
+.panel-head-right{display:flex;gap:8px;align-items:center}
+.p-badge{font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:4px}
+.p-badge.live{background:rgba(0,230,118,.1);color:var(--success);border:1px solid rgba(0,230,118,.2)}
+.p-badge.count{background:var(--surface2);color:var(--text2)}
+
+/* INCIDENTS TABLE */
+.incidents-table{width:100%}
+.inc-row{display:grid;grid-template-columns:120px 1fr 80px 100px 100px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--border);font-size:13px;transition:background .2s;cursor:pointer}
+.inc-row:hover{background:rgba(255,255,255,.02)}
+.inc-row.header{font-size:11px;font-family:var(--mono);color:var(--text3);letter-spacing:1px;padding:10px 20px;background:var(--bg2)}
+.inc-num{font-family:var(--mono);color:var(--accent);font-size:12px}
+.inc-desc{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:16px}
+.priority-pill{display:inline-block;font-size:10px;font-family:var(--mono);font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.5px}
+.p1{background:rgba(255,56,96,.15);color:var(--danger);border:1px solid rgba(255,56,96,.3)}
+.p2{background:rgba(255,107,53,.15);color:var(--warn);border:1px solid rgba(255,107,53,.3)}
+.p3{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.2)}
+.sla-bar-wrap{display:flex;align-items:center;gap:8px}
+.sla-bar{flex:1;height:4px;background:var(--bg);border-radius:2px;overflow:hidden}
+.sla-fill{height:100%;border-radius:2px;transition:width .5s}
+.sla-fill.red{background:var(--danger)}
+.sla-fill.warn{background:var(--warn)}
+.sla-fill.ok{background:var(--success)}
+.sla-pct{font-size:11px;font-family:var(--mono);min-width:32px;text-align:right}
+.status-dot-wrap{display:flex;align-items:center;gap:6px;font-size:12px}
+.sdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.sdot.sent{background:var(--success)}
+.sdot.pending{background:var(--warn)}
+.sdot.failed{background:var(--danger)}
+
+/* ACTIVITY FEED */
+.activity-feed{padding:0}
+.act-item{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;gap:14px;align-items:flex-start}
+.act-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;margin-top:2px}
+.act-icon.alert{background:rgba(255,56,96,.1)}
+.act-icon.success{background:rgba(0,230,118,.1)}
+.act-icon.info{background:rgba(0,212,255,.1)}
+.act-body p{font-size:13px;line-height:1.5}
+.act-body span{font-size:11px;font-family:var(--mono);color:var(--text3);margin-top:3px;display:block}
+
+/* ADMIN EXTRAS */
+.admin-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:28px}
+.user-row{display:grid;grid-template-columns:40px 1fr 100px 120px 80px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--border);font-size:13px;gap:12px}
+.user-row.header{font-size:11px;font-family:var(--mono);color:var(--text3);letter-spacing:1px;background:var(--bg2)}
+.user-av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#000}
+.role-badge{font-size:10px;font-family:var(--mono);padding:3px 10px;border-radius:4px}
+.role-badge.admin{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.2)}
+.role-badge.user{background:rgba(255,255,255,.05);color:var(--text2);border:1px solid var(--border)}
+.toggle-switch{width:36px;height:20px;background:var(--success);border-radius:10px;position:relative;cursor:pointer;transition:background .2s}
+.toggle-switch.off{background:var(--border2)}
+.toggle-switch::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .2s}
+.toggle-switch.off::after{transform:none}
+.toggle-switch:not(.off)::after{transform:translateX(16px)}
+.action-btns{display:flex;gap:6px}
+.action-btn{padding:5px 10px;border-radius:6px;font-size:11px;font-family:var(--mono);cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text2);transition:all .2s}
+.action-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* CHANNEL CONFIG PANEL */
+.config-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:20px}
+.config-item{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;align-items:center;justify-content:space-between}
+.config-item-info p{font-size:13px;font-weight:600;margin-bottom:4px}
+.config-item-info span{font-size:11px;font-family:var(--mono);color:var(--text3)}
+
+/* HIDDEN SECTIONS */
+.dash-section{display:none}
+.dash-section.active{display:block}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse2{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+
+.fade-in{animation:fadeUp .5s ease both}
+</style>
+</head>
+<body>
+
+<!-- THREE.JS CANVAS -->
+<canvas id="three-canvas"></canvas>
+
+<!-- ═══════════════════════════════════════
+     LANDING PAGE
+═══════════════════════════════════════ -->
+<div class="page active" id="landing">
+<div class="landing-content">
+
+<nav>
+  <div class="nav-logo">AlertIQ</div>
+  <div class="nav-links">
+    <a href="#">Features</a>
+    <a href="#">Architecture</a>
+    <a href="#">Docs</a>
+  </div>
+  <div class="nav-cta">
+    <button class="btn-ghost" onclick="showAuth()">Sign in</button>
+    <button class="btn-primary" onclick="showAuth()">Get started</button>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    <span>Powered by Claude AI · Twilio · ServiceNow</span>
+  </div>
+  <h1 class="hero-title">
+    Incident alerts,<br/><em>intelligently</em> delivered
+  </h1>
+  <p class="hero-sub">
+    GenAI-powered real-time notifications that reduce SLA breaches and cut incident response time — via WhatsApp and SMS.
+  </p>
+  <div class="hero-actions">
+    <button class="btn-xl primary" onclick="showAuth()">Start free pilot</button>
+    <button class="btn-xl ghost" onclick="showAuth()">View live demo →</button>
+  </div>
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-num">98%</div><div class="stat-label">Delivery rate</div></div>
+    <div class="stat"><div class="stat-num">&lt;3s</div><div class="stat-label">Alert latency</div></div>
+    <div class="stat"><div class="stat-num">62%</div><div class="stat-label">SLA breach reduction</div></div>
+    <div class="stat"><div class="stat-num">10×</div><div class="stat-label">Faster response</div></div>
+  </div>
+</section>
+
+<section class="features">
+  <div class="section-label">Core capabilities</div>
+  <h2 class="section-title">Everything your ops team needs</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon blue">⚡</div>
+      <h3>Real-time triggers</h3>
+      <p>ServiceNow Business Rules fire webhooks instantly on P1/P2 creation, SLA threshold crossings at 30%, 15%, and 5%, and priority escalations.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon green">🧠</div>
+      <h3>GenAI intelligence</h3>
+      <p>Claude AI transforms raw incident data into 3-line actionable messages with recommended next steps, urgency scoring, and noise suppression.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon orange">📱</div>
+      <h3>Multi-channel delivery</h3>
+      <p>Rich WhatsApp messages with formatting for P2, WhatsApp + SMS simultaneously for P1. Auto-escalation to managers if no response in 10 minutes.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon blue">🛡️</div>
+      <h3>Smart throttling</h3>
+      <p>Per-ticket, per-channel throttle windows prevent alert fatigue. Duplicate suppression via AI. Configurable frequency limits per group.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon green">📊</div>
+      <h3>Audit & compliance</h3>
+      <p>Full message delivery logs, SLA outcome tracking, AI decision traceability. Role-based access with opt-in/opt-out per user.</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon orange">🔄</div>
+      <h3>Learning loop</h3>
+      <p>Feedback from engineer actions in ServiceNow continuously refines AI model behaviour and alert relevance scoring over time.</p>
+    </div>
+  </div>
+</section>
+
+<section class="flow-section">
+  <div class="section-label">End-to-end flow</div>
+  <h2 class="section-title">Seconds, not minutes</h2>
+  <div class="flow-steps">
+    <div class="flow-step"><div class="step-num">1</div><div class="step-label">Incident created in ServiceNow</div></div>
+    <div class="flow-step"><div class="step-num">2</div><div class="step-label">Webhook pushed to integration layer</div></div>
+    <div class="flow-step"><div class="step-num">3</div><div class="step-label">Data enriched with on-call & SLA</div></div>
+    <div class="flow-step"><div class="step-num">4</div><div class="step-label">Claude AI generates smart alert</div></div>
+    <div class="flow-step"><div class="step-num">5</div><div class="step-label">Orchestrator routes & throttles</div></div>
+    <div class="flow-step"><div class="step-num">6</div><div class="step-label">WhatsApp / SMS delivered instantly</div></div>
+  </div>
+</section>
+
+<section class="demo-section">
+  <div style="text-align:center">
+    <div class="section-label">Live example</div>
+    <h2 class="section-title" style="margin-bottom:0">What an alert looks like</h2>
+  </div>
+  <div class="demo-card" style="animation:float 4s ease-in-out infinite">
+    <div class="demo-header">
+      <span class="demo-priority">P1 — CRITICAL</span>
+      <div class="demo-blink"></div>
+    </div>
+    <div class="demo-field"><span class="demo-key">Incident</span><span class="demo-val">INC0012345</span></div>
+    <div class="demo-field"><span class="demo-key">SLA remaining</span><span class="demo-val danger">12% · 18 mins</span></div>
+    <div class="demo-field"><span class="demo-key">Impact</span><span class="demo-val warn">Payment gateway down</span></div>
+    <div class="demo-field"><span class="demo-key">Assigned</span><span class="demo-val">Database Team</span></div>
+    <div class="demo-ai">
+      <div class="demo-ai-label">AI Generated · Claude</div>
+      <div class="demo-ai-text">Payment gateway unresponsive. ~5,000 transactions blocked. SLA breach in 18 mins — connection pool exhausted on DB-Primary.<br/><br/><strong style="color:var(--accent)">Action:</strong> Engage L2 DB team immediately. Restart connection pool on db-primary-01.</div>
+    </div>
+    <div class="demo-channels">
+      <div class="channel-pill"><div class="ch-dot green"></div>WhatsApp sent</div>
+      <div class="channel-pill"><div class="ch-dot blue"></div>SMS sent</div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <div class="cta-box">
+    <div style="font-size:48px;margin-bottom:20px">🚀</div>
+    <h2>Ready to reduce SLA breaches?</h2>
+    <p>Start a 30-day pilot with your P1/P2 incidents. No UI changes to ServiceNow required.</p>
+    <button class="btn-xl primary" onclick="showAuth()">Launch pilot dashboard</button>
+  </div>
+</section>
+
+<footer>
+  <p>© 2025 AlertIQ · GenAI ServiceNow Alerts</p>
+  <p>FastAPI · Anthropic Claude · Twilio · Python</p>
+</footer>
+
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     AUTH PAGE
+═══════════════════════════════════════ -->
+<div class="page" id="auth">
+  <div class="auth-left">
+    <div class="auth-brand">AlertIQ</div>
+    <div class="auth-tagline">Real-time GenAI incident alerts delivered via WhatsApp & SMS</div>
+    <div class="auth-features">
+      <div class="auth-feat"><div class="auth-feat-icon">⚡</div><div class="auth-feat-text">Sub-3-second alert delivery from ServiceNow</div></div>
+      <div class="auth-feat"><div class="auth-feat-icon">🧠</div><div class="auth-feat-text">Claude AI generates contextual, actionable messages</div></div>
+      <div class="auth-feat"><div class="auth-feat-icon">📱</div><div class="auth-feat-text">WhatsApp + SMS with smart escalation</div></div>
+      <div class="auth-feat"><div class="auth-feat-icon">🔒</div><div class="auth-feat-text">Role-based access — User & Admin</div></div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <div class="auth-form-wrap">
+      <div style="font-size:13px;font-family:var(--mono);color:var(--text3);cursor:pointer;margin-bottom:24px" onclick="showLanding()">← Back to home</div>
+      <h2>Welcome back</h2>
+      <p>Sign in to your AlertIQ dashboard</p>
+
+      <div class="tab-row">
+        <button class="tab-btn active" id="tab-user" onclick="switchTab('user')">User</button>
+        <button class="tab-btn" id="tab-admin" onclick="switchTab('admin')">Admin</button>
+      </div>
+
+      <div class="form-group">
+        <label>Email address</label>
+        <input type="email" id="email-input" placeholder="you@company.com"/>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="pass-input" placeholder="••••••••"/>
+        <div class="form-error" id="auth-error">Invalid credentials. Check demo credentials below.</div>
+      </div>
+      <button class="btn-login" onclick="doLogin()">Sign in →</button>
+
+      <div class="demo-creds">
+        <p>DEMO CREDENTIALS</p>
+        <div class="cred-row"><span>User login:</span><span><strong>user@alertiq.com</strong> / <strong>user123</strong></span></div>
+        <div class="cred-row"><span>Admin login:</span><span><strong>admin@alertiq.com</strong> / <strong>admin123</strong></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════════ -->
+<div class="page" id="dashboard">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">AlertIQ</div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Overview</div>
+      <div class="sidebar-item active" onclick="showSection('overview',this)">
+        <div class="sidebar-item-icon">📊</div> Dashboard
+      </div>
+      <div class="sidebar-item" onclick="showSection('incidents',this)">
+        <div class="sidebar-item-icon">🚨</div> Incidents
+        <span class="sidebar-badge" id="inc-badge">3</span>
+      </div>
+      <div class="sidebar-item" onclick="showSection('notifications',this)">
+        <div class="sidebar-item-icon">📱</div> Notifications
+      </div>
+    </div>
+
+    <div class="sidebar-section" id="admin-menu" style="display:none">
+      <div class="sidebar-section-label">Admin</div>
+      <div class="sidebar-item" onclick="showSection('users',this)">
+        <div class="sidebar-item-icon">👥</div> Users
+      </div>
+      <div class="sidebar-item" onclick="showSection('channels',this)">
+        <div class="sidebar-item-icon">⚙️</div> Channels
+      </div>
+      <div class="sidebar-item" onclick="showSection('routing',this)">
+        <div class="sidebar-item-icon">🔀</div> Routing rules
+      </div>
+    </div>
+
+    <div class="sidebar-user">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div class="user-info">
+        <p id="sidebar-name">User</p>
+        <span id="sidebar-role">user</span>
+      </div>
+      <button class="sidebar-logout" onclick="doLogout()" title="Sign out">⏻</button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <div class="topbar-right">
+        <div class="topbar-badge">● System operational</div>
+        <div class="notif-btn">🔔<div class="notif-dot"></div></div>
+        <div style="font-size:13px;color:var(--text2);font-family:var(--mono)" id="topbar-user">user@alertiq.com</div>
+      </div>
+    </div>
+
+    <div class="dash-body">
+
+      <!-- OVERVIEW -->
+      <div class="dash-section active" id="section-overview">
+        <div class="stats-row">
+          <div class="stat-card blue">
+            <div class="sc-label">Active incidents</div>
+            <div class="sc-num blue" id="active-count">7</div>
+            <div class="sc-sub">P1: 2 · P2: 5</div>
+            <div class="sc-trend up">↑ 2 new</div>
+          </div>
+          <div class="stat-card green">
+            <div class="sc-label">Alerts sent today</div>
+            <div class="sc-num green">142</div>
+            <div class="sc-sub">98.6% delivered</div>
+            <div class="sc-trend up">↑ 12%</div>
+          </div>
+          <div class="stat-card orange">
+            <div class="sc-label">SLA at risk</div>
+            <div class="sc-num orange">3</div>
+            <div class="sc-sub">&lt;15% remaining</div>
+            <div class="sc-trend down">↑ 1 new</div>
+          </div>
+          <div class="stat-card red">
+            <div class="sc-label">Breached today</div>
+            <div class="sc-num red">1</div>
+            <div class="sc-sub">vs 4 yesterday</div>
+            <div class="sc-trend up">↓ 75%</div>
+          </div>
+        </div>
+
+        <div class="panels-row">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Live incidents</h3>
+              <div class="panel-head-right">
+                <span class="p-badge live">● LIVE</span>
+                <span class="p-badge count" id="inc-count-badge">7 total</span>
+              </div>
+            </div>
+            <div class="incidents-table">
+              <div class="inc-row header">
+                <span>Number</span><span>Description</span><span>Priority</span><span>SLA</span><span>Status</span>
+              </div>
+              <div class="inc-row" onclick="showSection('incidents',null)">
+                <span class="inc-num">INC012345</span>
+                <span class="inc-desc">Payment gateway connection pool exhausted</span>
+                <span><span class="priority-pill p1">P1</span></span>
+                <span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill red" style="width:12%"></div></div><span class="sla-pct" style="color:var(--danger)">12%</span></div></span>
+                <span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span>
+              </div>
+              <div class="inc-row">
+                <span class="inc-num">INC012344</span>
+                <span class="inc-desc">Auth service latency spike 4000ms</span>
+                <span><span class="priority-pill p1">P1</span></span>
+                <span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill warn" style="width:28%"></div></div><span class="sla-pct" style="color:var(--warn)">28%</span></div></span>
+                <span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span>
+              </div>
+              <div class="inc-row">
+                <span class="inc-num">INC012340</span>
+                <span class="inc-desc">Batch job processor queue backup</span>
+                <span><span class="priority-pill p2">P2</span></span>
+                <span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill warn" style="width:45%"></div></div><span class="sla-pct" style="color:var(--warn)">45%</span></div></span>
+                <span><div class="status-dot-wrap"><div class="sdot pending"></div>Pending</div></span>
+              </div>
+              <div class="inc-row">
+                <span class="inc-num">INC012338</span>
+                <span class="inc-desc">CDN cache miss rate elevated 92%</span>
+                <span><span class="priority-pill p2">P2</span></span>
+                <span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:67%"></div></div><span class="sla-pct" style="color:var(--success)">67%</span></div></span>
+                <span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span>
+              </div>
+              <div class="inc-row">
+                <span class="inc-num">INC012335</span>
+                <span class="inc-desc">Mobile API response timeout errors</span>
+                <span><span class="priority-pill p2">P2</span></span>
+                <span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:78%"></div></div><span class="sla-pct" style="color:var(--success)">78%</span></div></span>
+                <span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Activity feed</h3>
+              <span class="p-badge live">● LIVE</span>
+            </div>
+            <div class="activity-feed" id="activity-feed">
+              <div class="act-item">
+                <div class="act-icon alert">🚨</div>
+                <div class="act-body"><p>P1 alert fired for <strong>INC012345</strong> — WhatsApp + SMS sent to Neeraj Sharma</p><span>Just now</span></div>
+              </div>
+              <div class="act-item">
+                <div class="act-icon success">✅</div>
+                <div class="act-body"><p><strong>INC012344</strong> acknowledged by on-call engineer</p><span>2 min ago</span></div>
+              </div>
+              <div class="act-item">
+                <div class="act-icon info">🧠</div>
+                <div class="act-body"><p>AI suppressed duplicate alert for <strong>INC012340</strong> — noise reduction</p><span>5 min ago</span></div>
+              </div>
+              <div class="act-item">
+                <div class="act-icon alert">⬆️</div>
+                <div class="act-body"><p>Auto-escalated <strong>INC012338</strong> to manager — no response in 10 min</p><span>8 min ago</span></div>
+              </div>
+              <div class="act-item">
+                <div class="act-icon success">📱</div>
+                <div class="act-body"><p>P2 WhatsApp alert delivered to Karthick — SLA 45% warning</p><span>12 min ago</span></div>
+              </div>
+              <div class="act-item">
+                <div class="act-icon info">⚙️</div>
+                <div class="act-body"><p>Routing rules updated by Admin — P3 threshold changed to 60%</p><span>1 hr ago</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INCIDENTS -->
+      <div class="dash-section" id="section-incidents">
+        <div style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <h2 style="font-size:20px;font-weight:800;letter-spacing:-.5px">All Incidents</h2>
+            <p style="font-size:13px;color:var(--text2);margin-top:4px;font-family:var(--mono)">Real-time view · Auto-refreshing</p>
+          </div>
+          <button class="btn-ghost" onclick="triggerTestAlert()" style="font-size:13px">+ Trigger test alert</button>
+        </div>
+        <div class="panel">
+          <div class="incidents-table">
+            <div class="inc-row header">
+              <span>Number</span><span>Description</span><span>Priority</span><span>SLA</span><span>Status</span>
+            </div>
+            <div class="inc-row"><span class="inc-num">INC012345</span><span class="inc-desc">Payment gateway connection pool exhausted — affecting checkout</span><span><span class="priority-pill p1">P1</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill red" style="width:12%"></div></div><span class="sla-pct" style="color:var(--danger)">12%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012344</span><span class="inc-desc">Auth service latency spike 4000ms — login failures reported</span><span><span class="priority-pill p1">P1</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill warn" style="width:28%"></div></div><span class="sla-pct" style="color:var(--warn)">28%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012340</span><span class="inc-desc">Batch job processor queue backup — 12,000 jobs pending</span><span><span class="priority-pill p2">P2</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill warn" style="width:45%"></div></div><span class="sla-pct" style="color:var(--warn)">45%</span></div></span><span><div class="status-dot-wrap"><div class="sdot pending"></div>Pending</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012338</span><span class="inc-desc">CDN cache miss rate elevated 92% — latency impact</span><span><span class="priority-pill p2">P2</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:67%"></div></div><span class="sla-pct" style="color:var(--success)">67%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012335</span><span class="inc-desc">Mobile API response timeout errors — iOS affected</span><span><span class="priority-pill p2">P2</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:78%"></div></div><span class="sla-pct" style="color:var(--success)">78%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012330</span><span class="inc-desc">Search index rebuild causing high CPU on es-node-03</span><span><span class="priority-pill p3">P3</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:88%"></div></div><span class="sla-pct" style="color:var(--success)">88%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row"><span class="inc-num">INC012322</span><span class="inc-desc">SSL certificate expiring in 3 days for api.company.com</span><span><span class="priority-pill p3">P3</span></span><span><div class="sla-bar-wrap"><div class="sla-bar"><div class="sla-fill ok" style="width:92%"></div></div><span class="sla-pct" style="color:var(--success)">92%</span></div></span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+          </div>
+        </div>
+        <div id="test-alert-banner" style="display:none;margin-top:16px;background:rgba(0,230,118,.08);border:1px solid rgba(0,230,118,.2);border-radius:10px;padding:16px 20px;font-size:13px;font-family:var(--mono);color:var(--success)">
+          ✅ Test alert triggered — INC099999 · P1 · WhatsApp + SMS sent to on-call engineer
+        </div>
+      </div>
+
+      <!-- NOTIFICATIONS -->
+      <div class="dash-section" id="section-notifications">
+        <h2 style="font-size:20px;font-weight:800;letter-spacing:-.5px;margin-bottom:20px">Notification log</h2>
+        <div class="panel">
+          <div class="incidents-table">
+            <div class="inc-row header" style="grid-template-columns:120px 80px 100px 1fr 100px">
+              <span>Time</span><span>Incident</span><span>Channel</span><span>Message preview</span><span>Status</span>
+            </div>
+            <div class="inc-row" style="grid-template-columns:120px 80px 100px 1fr 100px"><span style="font-family:var(--mono);font-size:12px;color:var(--text3)">14:32:01</span><span class="inc-num">INC012345</span><span style="font-size:12px">WhatsApp+SMS</span><span class="inc-desc">🔴 P1 Alert — Payment gateway down. SLA 12%. Engage L2 immediately.</span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row" style="grid-template-columns:120px 80px 100px 1fr 100px"><span style="font-family:var(--mono);font-size:12px;color:var(--text3)">14:30:15</span><span class="inc-num">INC012344</span><span style="font-size:12px">WhatsApp+SMS</span><span class="inc-desc">🔴 P1 Alert — Auth latency 4000ms. SLA 28%. Bridge call required.</span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row" style="grid-template-columns:120px 80px 100px 1fr 100px"><span style="font-family:var(--mono);font-size:12px;color:var(--text3)">14:25:44</span><span class="inc-num">INC012340</span><span style="font-size:12px">WhatsApp</span><span class="inc-desc">🟠 P2 Alert — Batch queue 12k pending. SLA 45%. Review within 15 min.</span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+            <div class="inc-row" style="grid-template-columns:120px 80px 100px 1fr 100px"><span style="font-family:var(--mono);font-size:12px;color:var(--text3)">14:22:10</span><span class="inc-num">INC012340</span><span style="font-size:12px">—</span><span class="inc-desc" style="color:var(--text3);font-style:italic">AI suppressed — duplicate alert within throttle window</span><span><div class="status-dot-wrap"><div class="sdot" style="background:var(--text3)"></div>Suppressed</div></span></div>
+            <div class="inc-row" style="grid-template-columns:120px 80px 100px 1fr 100px"><span style="font-family:var(--mono);font-size:12px;color:var(--text3)">14:18:33</span><span class="inc-num">INC012338</span><span style="font-size:12px">WhatsApp</span><span class="inc-desc">🟠 P2 Alert — CDN miss 92%. SLA 67%. Monitor and respond in 2hr.</span><span><div class="status-dot-wrap"><div class="sdot sent"></div>Sent</div></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS (Admin only) -->
+      <div class="dash-section" id="section-users">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <div>
+            <h2 style="font-size:20px;font-weight:800;letter-spacing:-.5px">User management</h2>
+            <p style="font-size:13px;color:var(--text2);margin-top:4px;font-family:var(--mono)">Manage alert recipients and access</p>
+          </div>
+          <button class="btn-primary" style="font-size:13px;padding:10px 18px">+ Add user</button>
+        </div>
+        <div class="panel">
+          <div class="incidents-table">
+            <div class="user-row header"><span></span><span>Name / Email</span><span>Role</span><span>Assignment group</span><span>Active</span></div>
+            <div class="user-row">
+              <div class="user-av" style="background:linear-gradient(135deg,#00d4ff,#00ffaa)">KS</div>
+              <div><p style="font-size:13px;font-weight:600">Karthick S</p><p style="font-size:11px;font-family:var(--mono);color:var(--text3)">karthick@company.com</p></div>
+              <span><span class="role-badge user">User</span></span>
+              <span style="font-size:13px;color:var(--text2)">Database Team</span>
+              <div class="action-btns"><div class="toggle-switch"></div></div>
+            </div>
+            <div class="user-row">
+              <div class="user-av" style="background:linear-gradient(135deg,#ff6b35,#ff3860)">AF</div>
+              <div><p style="font-size:13px;font-weight:600">Arfeen F</p><p style="font-size:11px;font-family:var(--mono);color:var(--text3)">arfeen@company.com</p></div>
+              <span><span class="role-badge user">User</span></span>
+              <span style="font-size:13px;color:var(--text2)">Platform Team</span>
+              <div class="action-btns"><div class="toggle-switch"></div></div>
+            </div>
+            <div class="user-row">
+              <div class="user-av" style="background:linear-gradient(135deg,#a855f7,#ec4899)">NS</div>
+              <div><p style="font-size:13px;font-weight:600">Neeraj Sharma</p><p style="font-size:11px;font-family:var(--mono);color:var(--text3)">neeraj@company.com</p></div>
+              <span><span class="role-badge user">User</span></span>
+              <span style="font-size:13px;color:var(--text2)">Network Ops</span>
+              <div class="action-btns"><div class="toggle-switch"></div></div>
+            </div>
+            <div class="user-row">
+              <div class="user-av" style="background:linear-gradient(135deg,#00d4ff,#0099cc)">AD</div>
+              <div><p style="font-size:13px;font-weight:600">Admin</p><p style="font-size:11px;font-family:var(--mono);color:var(--text3)">admin@alertiq.com</p></div>
+              <span><span class="role-badge admin">Admin</span></span>
+              <span style="font-size:13px;color:var(--text2)">All groups</span>
+              <div class="action-btns"><div class="toggle-switch"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHANNELS (Admin only) -->
+      <div class="dash-section" id="section-channels">
+        <h2 style="font-size:20px;font-weight:800;letter-spacing:-.5px;margin-bottom:20px">Channel configuration</h2>
+        <div class="admin-grid">
+          <div class="panel">
+            <div class="panel-head"><h3>Twilio WhatsApp</h3><span class="p-badge live">● Connected</span></div>
+            <div class="config-grid">
+              <div class="config-item"><div class="config-item-info"><p>WhatsApp Business API</p><span>whatsapp:+14155238886</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>Rich formatting</p><span>Bold, italic, emoji</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>Delivery receipts</p><span>Read confirmations</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>Template messages</p><span>Pre-approved templates</span></div><div class="toggle-switch"></div></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>Twilio SMS</h3><span class="p-badge live">● Connected</span></div>
+            <div class="config-grid">
+              <div class="config-item"><div class="config-item-info"><p>SMS gateway</p><span>+91XXXXXXXXXX</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>Compact mode</p><span>160 char limit</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>Delivery reports</p><span>Carrier confirmation</span></div><div class="toggle-switch"></div></div>
+              <div class="config-item"><div class="config-item-info"><p>International</p><span>E.164 format</span></div><div class="toggle-switch"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROUTING (Admin only) -->
+      <div class="dash-section" id="section-routing">
+        <h2 style="font-size:20px;font-weight:800;letter-spacing:-.5px;margin-bottom:20px">Routing rules</h2>
+        <div class="panel" style="max-width:680px">
+          <div style="padding:24px;display:flex;flex-direction:column;gap:16px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:10px">
+              <div><p style="font-size:14px;font-weight:600">P1 incidents</p><p style="font-size:12px;font-family:var(--mono);color:var(--text3)">Channel assignment</p></div>
+              <select style="background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--font);font-size:13px;outline:none"><option>WhatsApp + SMS (both)</option><option>WhatsApp only</option><option>SMS only</option></select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:10px">
+              <div><p style="font-size:14px;font-weight:600">P2 incidents</p><p style="font-size:12px;font-family:var(--mono);color:var(--text3)">Channel assignment</p></div>
+              <select style="background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--font);font-size:13px;outline:none"><option>WhatsApp only</option><option>WhatsApp + SMS (both)</option><option>SMS only</option></select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:10px">
+              <div><p style="font-size:14px;font-weight:600">SLA threshold alert</p><p style="font-size:12px;font-family:var(--mono);color:var(--text3)">Force both when SLA below</p></div>
+              <select style="background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--font);font-size:13px;outline:none"><option>15%</option><option>20%</option><option>10%</option><option>5%</option></select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:10px">
+              <div><p style="font-size:14px;font-weight:600">Throttle window</p><p style="font-size:12px;font-family:var(--mono);color:var(--text3)">Min gap between alerts per ticket</p></div>
+              <select style="background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--font);font-size:13px;outline:none"><option>5 minutes</option><option>2 minutes</option><option>10 minutes</option></select>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border:1px solid var(--border);border-radius:10px">
+              <div><p style="font-size:14px;font-weight:600">Escalation timer</p><p style="font-size:12px;font-family:var(--mono);color:var(--text3)">Auto-escalate to manager if no ack</p></div>
+              <select style="background:var(--surface);border:1px solid var(--border2);color:var(--text);padding:8px 14px;border-radius:8px;font-family:var(--font);font-size:13px;outline:none"><option>10 minutes</option><option>5 minutes</option><option>15 minutes</option></select>
+            </div>
+            <button class="btn-primary" style="align-self:flex-start;padding:12px 28px;font-size:14px">Save routing rules</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- THREE.JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ═══════════════════════════════════════
+   THREE.JS 3D ANIMATED BACKGROUND
+═══════════════════════════════════════ */
+const canvas = document.getElementById('three-canvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.z = 30;
+
+// Particle field
+const particleCount = 2000;
+const positions = new Float32Array(particleCount * 3);
+const colors = new Float32Array(particleCount * 3);
+for(let i = 0; i < particleCount; i++){
+  positions[i*3]   = (Math.random()-0.5)*120;
+  positions[i*3+1] = (Math.random()-0.5)*120;
+  positions[i*3+2] = (Math.random()-0.5)*80;
+  const t = Math.random();
+  if(t < 0.6){
+    colors[i*3]=0; colors[i*3+1]=0.83; colors[i*3+2]=1; // cyan
+  } else if(t < 0.85){
+    colors[i*3]=0; colors[i*3+1]=1; colors[i*3+2]=0.67; // green
+  } else {
+    colors[i*3]=0.3; colors[i*3+1]=0.3; colors[i*3+2]=1; // blue
+  }
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+const pMat = new THREE.PointsMaterial({size:0.18, vertexColors:true, transparent:true, opacity:0.7, sizeAttenuation:true});
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// Floating wireframe spheres
+const spheres = [];
+for(let i=0;i<6;i++){
+  const r = 2+Math.random()*4;
+  const geo = new THREE.SphereGeometry(r,16,16);
+  const mat = new THREE.MeshBasicMaterial({
+    color: i%2===0 ? 0x00d4ff : 0x00ffaa,
+    wireframe:true,
+    transparent:true,
+    opacity:0.06+Math.random()*0.06
+  });
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.position.set((Math.random()-0.5)*60,(Math.random()-0.5)*40,(Math.random()-0.5)*20-10);
+  mesh.userData = {
+    speedX:( Math.random()-.5)*.003,
+    speedY:(Math.random()-.5)*.003,
+    speedZ:(Math.random()-.5)*.002
+  };
+  scene.add(mesh);
+  spheres.push(mesh);
+}
+
+// Grid plane at bottom
+const gridGeo = new THREE.PlaneGeometry(200,200,40,40);
+const gridMat = new THREE.MeshBasicMaterial({color:0x00d4ff, wireframe:true, transparent:true, opacity:0.03});
+const grid = new THREE.Mesh(gridGeo, gridMat);
+grid.rotation.x = -Math.PI/2.5;
+grid.position.y = -20;
+scene.add(grid);
+
+// Mouse parallax
+let mx=0, my=0;
+document.addEventListener('mousemove', e=>{
+  mx = (e.clientX/window.innerWidth-.5)*2;
+  my = (e.clientY/window.innerHeight-.5)*2;
+});
+
+window.addEventListener('resize',()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let frame=0;
+function animate(){
+  requestAnimationFrame(animate);
+  frame++;
+  const t = frame*0.005;
+
+  particles.rotation.y = t*0.05;
+  particles.rotation.x = Math.sin(t*0.1)*0.05;
+
+  camera.position.x += (mx*3 - camera.position.x)*0.05;
+  camera.position.y += (-my*2 - camera.position.y)*0.05;
+  camera.lookAt(scene.position);
+
+  spheres.forEach((s,i)=>{
+    s.rotation.x += s.userData.speedX;
+    s.rotation.y += s.userData.speedY;
+    s.rotation.z += s.userData.speedZ;
+    s.position.y += Math.sin(t+i)*0.005;
+  });
+
+  grid.position.z = Math.sin(t*0.3)*2;
+  renderer.render(scene, camera);
+}
+animate();
+
+/* ═══════════════════════════════════════
+   APP LOGIC
+═══════════════════════════════════════ */
+// Demo users
+const USERS = {
+  'user@alertiq.com':  {pass:'user123',  role:'user',  name:'User'},
+  'admin@alertiq.com': {pass:'admin123', role:'admin', name:'Admin'}
+};
+
+let currentUser = null;
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  // Only show canvas on landing
+  canvas.style.display = id==='landing' ? 'block' : 'none';
+}
+
+function showLanding(){ showPage('landing'); }
+function showAuth(){
+  showPage('auth');
+  document.getElementById('auth-error').classList.remove('show');
+}
+
+function switchTab(role){
+  document.getElementById('tab-user').classList.toggle('active', role==='user');
+  document.getElementById('tab-admin').classList.toggle('active', role==='admin');
+  if(role==='user'){
+    document.getElementById('email-input').value='user@alertiq.com';
+    document.getElementById('pass-input').value='user123';
+  } else {
+    document.getElementById('email-input').value='admin@alertiq.com';
+    document.getElementById('pass-input').value='admin123';
+  }
+}
+
+function doLogin(){
+  const email = document.getElementById('email-input').value.trim().toLowerCase();
+  const pass  = document.getElementById('pass-input').value;
+  const err   = document.getElementById('auth-error');
+  const u = USERS[email];
+  if(!u || u.pass !== pass){
+    err.classList.add('show');
+    return;
+  }
+  err.classList.remove('show');
+  currentUser = {email, ...u};
+  loadDashboard();
+}
+
+function loadDashboard(){
+  const isAdmin = currentUser.role==='admin';
+  // Sidebar
+  document.getElementById('admin-menu').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('sidebar-avatar').textContent = currentUser.name[0];
+  document.getElementById('sidebar-name').textContent  = currentUser.name;
+  document.getElementById('sidebar-role').textContent  = currentUser.role;
+  document.getElementById('topbar-user').textContent   = currentUser.email;
+
+  showPage('dashboard');
+  showSection('overview', document.querySelector('.sidebar-item.active'));
+}
+
+function doLogout(){
+  currentUser = null;
+  showPage('landing');
+  canvas.style.display = 'block';
+}
+
+function showSection(id, el){
+  // Update sidebar active
+  if(el){
+    document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+    el.classList.add('active');
+  }
+  // Update topbar title
+  const titles = {overview:'Dashboard',incidents:'Incidents',notifications:'Notifications',users:'User management',channels:'Channel config',routing:'Routing rules'};
+  document.getElementById('topbar-title').textContent = titles[id]||id;
+  // Show section
+  document.querySelectorAll('.dash-section').forEach(s=>s.classList.remove('active'));
+  const sec = document.getElementById('section-'+id);
+  if(sec){ sec.classList.add('active'); sec.style.animation='fadeUp .4s ease both'; }
+  // Clear badge
+  if(id==='incidents') document.getElementById('inc-badge').style.display='none';
+}
+
+function triggerTestAlert(){
+  const banner = document.getElementById('test-alert-banner');
+  banner.style.display = 'block';
+  banner.style.animation = 'fadeUp .4s ease both';
+  setTimeout(()=>{ banner.style.display='none'; }, 5000);
+}
+
+// Auto-fill on load for demo UX
+document.getElementById('email-input').value='user@alertiq.com';
+document.getElementById('pass-input').value='user123';
+
+// Live feed ticker
+const feedMessages = [
+  {icon:'🚨',cls:'alert',msg:'P1 alert fired for <strong>INC012345</strong> — WhatsApp + SMS sent',time:'Just now'},
+  {icon:'✅',cls:'success',msg:'<strong>INC012344</strong> acknowledged by on-call engineer',time:'2 min ago'},
+  {icon:'🧠',cls:'info',msg:'AI suppressed duplicate for <strong>INC012340</strong>',time:'5 min ago'},
+  {icon:'⬆️',cls:'alert',msg:'Auto-escalated <strong>INC012338</strong> to manager',time:'8 min ago'},
+  {icon:'📱',cls:'success',msg:'P2 WhatsApp alert delivered to Karthick',time:'12 min ago'},
+];
+let feedIdx = 0;
+setInterval(()=>{
+  const feed = document.getElementById('activity-feed');
+  if(!feed) return;
+  const m = feedMessages[feedIdx%feedMessages.length];
+  feedIdx++;
+  const item = document.createElement('div');
+  item.className='act-item fade-in';
+  item.innerHTML=`<div class="act-icon ${m.cls}">${m.icon}</div><div class="act-body"><p>${m.msg}</p><span>${m.time}</span></div>`;
+  feed.prepend(item);
+  if(feed.children.length>8) feed.lastChild.remove();
+}, 8000);
+</script>
+</body>
+</html>
